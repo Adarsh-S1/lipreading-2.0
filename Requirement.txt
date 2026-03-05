@@ -5,3 +5,4 @@ numpy
 pathlib
 logging
 torch
+ffmpeg-python
