@@ -43,7 +43,7 @@ class PreprocessingPipeline:
         """
         Args:
             videos_dir: Directory containing raw .webm video files.
-            transcripts_dir: Directory containing .json3 transcript files.
+            transcripts_dir: Directory containing .json transcript files.
             output_dir: Root output directory for preprocessed .pt files.
             log_dir: Directory for progress log. Defaults to output_dir.
         """
@@ -62,20 +62,18 @@ class PreprocessingPipeline:
         Find matching video+transcript pairs.
 
         Video files: <name>.webm
-        Transcript files: <name>.ml.json3
+        Transcript files: <name>.json
 
         Returns:
             List of (video_path, transcript_path) tuples.
         """
-        # Build transcript lookup: stem (without .ml.json3) -> path
+        # Build transcript lookup: stem (without .json) -> path
         transcript_map = {}
-        for t_path in sorted(self.transcripts_dir.glob("*.json3")):
-            # Remove the .ml.json3 suffix to get the base name
+        for t_path in sorted(self.transcripts_dir.glob("*.json")):
+            # Remove the .json suffix to get the base name
             stem = t_path.name
-            if stem.endswith('.ml.json3'):
-                stem = stem[:-len('.ml.json3')]
-            elif stem.endswith('.json3'):
-                stem = stem[:-len('.json3')]
+            if stem.endswith('.json'):
+                stem = stem[:-len('.json')]
             transcript_map[stem] = t_path
 
         pairs = []
@@ -100,7 +98,7 @@ class PreprocessingPipeline:
 
         Args:
             video_path: Path to the video file.
-            transcript_path: Path to the JSON3 transcript.
+            transcript_path: Path to the JSON transcript.
             detector: Shared FaceLipDetector instance.
 
         Returns:

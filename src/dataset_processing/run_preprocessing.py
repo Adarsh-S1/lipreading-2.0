@@ -83,8 +83,8 @@ def parse_args():
     parser.add_argument(
         '--transcripts-dir',
         type=Path,
-        default=project_root / 'Raw Dataset' / 'transcripts',
-        help='Directory containing JSON3 transcript files (default: Raw Dataset/transcripts/)',
+        default=project_root / 'Raw Dataset' / 'whisper_transcript',
+        help='Directory containing JSON transcript files (default: Raw Dataset/whisper_transcript/)',
     )
     parser.add_argument(
         '--output-dir',
