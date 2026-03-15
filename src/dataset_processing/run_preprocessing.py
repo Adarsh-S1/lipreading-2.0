@@ -101,7 +101,7 @@ def parse_args():
     parser.add_argument(
         '--top-words-file',
         type=Path,
-        default=project_root / 'top_50_words.txt',
+        default=project_root / 'src' / 'dataset_processing' / 'top_50_words.txt',
         help='Path to a text file containing allowed words (e.g. top_50_words.txt). If provided, only these words will be processed.',
     )
     return parser.parse_args()
