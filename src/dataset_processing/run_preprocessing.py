@@ -98,6 +98,12 @@ def parse_args():
         default=None,
         help='Directory for log files (default: same as output-dir)',
     )
+    parser.add_argument(
+        '--top-words-file',
+        type=Path,
+        default=project_root / 'top_50_words.txt',
+        help='Path to a text file containing allowed words (e.g. top_50_words.txt). If provided, only these words will be processed.',
+    )
     return parser.parse_args()
 
 
@@ -136,6 +142,7 @@ def main():
         transcripts_dir=args.transcripts_dir,
         output_dir=args.output_dir,
         log_dir=log_dir,
+        top_words_file=args.top_words_file,
     )
 
     try:

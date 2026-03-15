@@ -4,57 +4,52 @@ import re
 from collections import Counter
 from pathlib import Path
 
+# Malayalam Unicode range: U+0D00 – U+0D7F
+_MALAYALAM_PATTERN = re.compile(r'^[\u0D00-\u0D7F]+$')
+
+def is_malayalam_only(text: str) -> bool:
+    """Check if every character in text falls within the Malayalam Unicode range."""
+    return bool(_MALAYALAM_PATTERN.match(text))
+
 def process_file(file_path):
-    text = ""
+    words_list = []
     try:
         with open(file_path, 'r', encoding='utf-8') as f:
             data = json.load(f)
-            events = data.get('events', [])
-            for event in events:
-                segs = event.get('segs', [])
-                for seg in segs:
-                    if 'utf8' in seg:
-                        text += seg['utf8']
+            segments = data.get('segments', [])
+            for segment in segments:
+                words = segment.get('words', [])
+                for word_info in words:
+                    word_str = word_info.get('word', '').strip()
+                    if word_str and is_malayalam_only(word_str):
+                        words_list.append(word_str)
     except Exception as e:
         print(f"Error reading {file_path}: {e}")
-    return text
-
-import string
-
-def extract_words(text):
-    # Standard regex \w doesn't include Malayalam vowel signs and combining characters,
-    # so [^\w\s] will break Malayalam words into isolated consonants.
-    # We instead safely remove known English punctuations and just split by whitespace.
-    punctuations = string.punctuation + '।॥”"“’‘,.'
-    translator = str.maketrans('', '', punctuations)
-    text = text.translate(translator)
-    
-    # Split by whitespace
-    words = text.split()
-    return [w for w in words if w.strip()]
+    return words_list
 
 def main():
-    transcript_dir = Path("/home/adarsh/PROJECTS/LipReading/Raw Dataset/transcripts")
-    output_file = Path("/home/adarsh/PROJECTS/LipReading/src/dataset_processing/word_counts.txt")
+    transcript_dir = Path("/home/adarsh/PROJECTS/LipReading/Raw Dataset/whisper_transcript")
+    output_dir = Path("/home/adarsh/PROJECTS/LipReading/src/dataset_processing")
+    output_file = output_dir / "word_counts.txt"
+    top_50_file = output_dir / "top_50_words.txt"
     
     all_words = []
     
-    print(f"Reading json3 files from {transcript_dir}...")
-    json3_files = list(transcript_dir.glob('*.json3'))
+    print(f"Reading json files from {transcript_dir}...")
+    json_files = list(transcript_dir.glob('*.json'))
     
-    if not json3_files:
-        print("No .json3 files found.")
+    if not json_files:
+        print("No .json files found.")
         return
         
-    for file_path in json3_files:
-        text = process_file(file_path)
-        words = extract_words(text)
+    for file_path in json_files:
+        words = process_file(file_path)
         all_words.extend(words)
         
     counter = Counter(all_words)
     
-    print(f"Found {len(json3_files)} files.")
-    print(f"Total words: {len(all_words)}")
+    print(f"Found {len(json_files)} files.")
+    print(f"Total valid Malayalam words: {len(all_words)}")
     print(f"Unique words: {len(counter)}")
     
     # Save the ranked word counts to a visually appealing formatted text file
@@ -72,6 +67,13 @@ def main():
         f.write(f"{'='*60}\n")
         
     print(f"Visually appealing word count file saved to: {output_file}")
+
+    # Export purely the top 50 words to be read by the pipeline
+    with open(top_50_file, 'w', encoding='utf-8') as f:
+        for word, _ in counter.most_common(50):
+            f.write(f"{word}\n")
+
+    print(f"Top 50 words file saved to: {top_50_file}")
 
 if __name__ == '__main__':
     main()

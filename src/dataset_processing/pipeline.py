@@ -39,6 +39,7 @@ class PreprocessingPipeline:
         transcripts_dir: Path,
         output_dir: Path,
         log_dir: Optional[Path] = None,
+        top_words_file: Optional[Path] = None,
     ):
         """
         Args:
@@ -46,10 +47,22 @@ class PreprocessingPipeline:
             transcripts_dir: Directory containing .json transcript files.
             output_dir: Root output directory for preprocessed .pt files.
             log_dir: Directory for progress log. Defaults to output_dir.
+            top_words_file: Path to a file containing allowed words, one per line. If None, all words are allowed.
         """
         self.videos_dir = Path(videos_dir)
         self.transcripts_dir = Path(transcripts_dir)
         self.output_dir = Path(output_dir)
+        
+        # Load top words if provided
+        self.allowed_words = None
+        if top_words_file:
+            path = Path(top_words_file)
+            if path.exists():
+                with open(path, 'r', encoding='utf-8') as f:
+                    self.allowed_words = {line.strip() for line in f if line.strip()}
+                logger.info(f"Loaded {len(self.allowed_words)} allowed words from {path.name}.")
+            else:
+                logger.warning(f"Top words file not found at {path}, processing all words.")
 
         log_dir = Path(log_dir) if log_dir else self.output_dir
         self.progress = ProgressTracker(log_dir / DEFAULT_LOG_FILENAME)
@@ -113,6 +126,7 @@ class PreprocessingPipeline:
             "video": video_name,
             "total_words_parsed": 0,
             "skipped_non_malayalam": 0,
+            "skipped_not_in_top_50": 0,
             "skipped_no_face": 0,
             "skipped_frame_lt_char": 0,
             "skipped_no_frames": 0,
@@ -122,7 +136,7 @@ class PreprocessingPipeline:
 
         # Step 1: Parse transcript
         try:
-            word_timings, parse_stats = parse_transcript(transcript_path)
+            word_timings, parse_stats = parse_transcript(transcript_path, self.allowed_words)
         except Exception as e:
             logger.error(f"Failed to parse transcript {transcript_path.name}: {e}")
             stats["error"] = str(e)
@@ -130,6 +144,7 @@ class PreprocessingPipeline:
 
         stats["total_words_parsed"] = parse_stats["total_words"]
         stats["skipped_non_malayalam"] = parse_stats["skipped_non_malayalam"]
+        stats["skipped_not_in_top_50"] = parse_stats.get("skipped_not_in_top_50", 0)
 
         if not word_timings:
             logger.warning(f"No valid words found in transcript: {transcript_path.name}")
@@ -227,6 +242,7 @@ class PreprocessingPipeline:
         aggregate = {
             "total_words_parsed": 0,
             "skipped_non_malayalam": 0,
+            "skipped_not_in_top_50": 0,
             "skipped_no_face": 0,
             "skipped_frame_lt_char": 0,
             "skipped_no_frames": 0,
@@ -250,6 +266,7 @@ class PreprocessingPipeline:
                     # Accumulate stats
                     aggregate["total_words_parsed"] += stats.get("total_words_parsed", 0)
                     aggregate["skipped_non_malayalam"] += stats.get("skipped_non_malayalam", 0)
+                    aggregate["skipped_not_in_top_50"] += stats.get("skipped_not_in_top_50", 0)
                     aggregate["skipped_no_face"] += stats.get("skipped_no_face", 0)
                     aggregate["skipped_frame_lt_char"] += stats.get("skipped_frame_lt_char", 0)
                     aggregate["skipped_no_frames"] += stats.get("skipped_no_frames", 0)
@@ -293,6 +310,7 @@ Videos completed (total)       : {progress_summary['videos_completed']}
 {'─'*60}
 Total words parsed (this run)  : {aggregate.get('total_words_parsed', 0)}
 Words skipped (non-Malayalam)  : {aggregate.get('skipped_non_malayalam', 0)}
+Words skipped (not in top 50)  : {aggregate.get('skipped_not_in_top_50', 0)}
 Words skipped (no face)        : {aggregate.get('skipped_no_face', 0)}
 Words skipped (frame < char)   : {aggregate.get('skipped_frame_lt_char', 0)}
 Words skipped (no frames)      : {aggregate.get('skipped_no_frames', 0)}
