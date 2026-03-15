@@ -11,6 +11,7 @@ Or with custom paths:
     python run_preprocessing.py \
         --videos-dir /path/to/videos \
         --transcripts-dir /path/to/transcripts \
+        --whisperx-dir /path/to/whisperx \
         --output-dir /path/to/output
 
 Resume:
@@ -87,6 +88,12 @@ def parse_args():
         help='Directory containing JSON3 transcript files (default: Raw Dataset/transcripts/)',
     )
     parser.add_argument(
+        '--whisperx-dir',
+        type=Path,
+        default=project_root / 'Raw Dataset' / 'whisper_transcript',
+        help='Directory containing WhisperX JSON files (default: Raw Dataset/whisper_transcript/)',
+    )
+    parser.add_argument(
         '--output-dir',
         type=Path,
         default=project_root / 'Preprocessed Dataset',
@@ -117,6 +124,7 @@ def main():
     logger.info("=" * 60)
     logger.info(f"Videos dir     : {args.videos_dir}")
     logger.info(f"Transcripts dir: {args.transcripts_dir}")
+    logger.info(f"WhisperX dir   : {args.whisperx_dir}")
     logger.info(f"Output dir     : {args.output_dir}")
     logger.info(f"Log file       : {log_file}")
     logger.info("=" * 60)
@@ -130,11 +138,19 @@ def main():
         logger.error(f"Transcripts directory not found: {args.transcripts_dir}")
         sys.exit(1)
 
+    # WhisperX is optional — warn if not found but continue
+    whisperx_dir = args.whisperx_dir
+    if whisperx_dir and not whisperx_dir.is_dir():
+        logger.warning(f"WhisperX directory not found: {whisperx_dir}. "
+                        f"Will use YouTube transcripts only.")
+        whisperx_dir = None
+
     # Create and run pipeline
     pipeline = PreprocessingPipeline(
         videos_dir=args.videos_dir,
         transcripts_dir=args.transcripts_dir,
         output_dir=args.output_dir,
+        whisperx_dir=whisperx_dir,
         log_dir=log_dir,
     )
 
